@@ -351,8 +351,14 @@ impl Link {
                 }
             }
             State::Established(established) => {
-                if !established.heard && now.saturating_sub(established.since) >= HANDSHAKE_TIMEOUT
-                {
+                // A machine met for the first time may be waiting for its user to
+                // compare fingerprints, which takes far longer than a handshake.
+                let patience = if established.trusted_before {
+                    HANDSHAKE_TIMEOUT
+                } else {
+                    CONFIRM_TIMEOUT
+                };
+                if !established.heard && now.saturating_sub(established.since) >= patience {
                     close = Some(CloseReason::Timeout);
                 } else if established.heard
                     && now.saturating_sub(established.last_rx) >= PEER_TIMEOUT
@@ -1010,6 +1016,26 @@ mod tests {
                     ..
                 }
             )));
+        }
+    }
+
+    #[test]
+    fn a_slow_user_on_the_other_side_does_not_break_the_pairing() {
+        for delay in [11u64, 30, 100] {
+            let (mut sim, _, _) = strangers();
+            sim.connect(0, 77);
+            sim.seconds(1);
+            sim.confirm(0, true);
+            sim.seconds(delay);
+            assert!(sim.closed(0).is_none(), "caller gave up after {delay} s");
+            sim.confirm(1, true);
+            sim.seconds(2);
+            for side in 0..2 {
+                assert_eq!(sim.connected(side), 1, "delay {delay}, side {side}");
+                assert!(sim.closed(side).is_none(), "delay {delay}, side {side}");
+            }
+            sim.seconds(8);
+            assert!(sim.closed(0).is_none() && sim.closed(1).is_none());
         }
     }
 
