@@ -58,12 +58,10 @@ impl Icon {
 
     /// The same pixels as ARGB32 bytes (network order), as the Linux tray wants.
     pub fn argb(&self) -> Vec<u8> {
-        self.rgba
-            .chunks_exact(4)
-            .flat_map(|p| match *p {
-                [r, g, b, a] => [a, r, g, b],
-                _ => [0; 4],
-            })
+        let (pixels, _) = self.rgba.as_chunks::<4>();
+        pixels
+            .iter()
+            .flat_map(|&[r, g, b, a]| [a, r, g, b])
             .collect()
     }
 }
@@ -137,9 +135,9 @@ mod tests {
         let on = Icon::microphone(64, [10, 120, 240], false);
         let off = Icon::microphone(64, [10, 120, 240], true);
         assert_ne!(on, off);
-        let red = off
-            .rgba
-            .chunks_exact(4)
+        let (pixels, _) = off.rgba.as_chunks::<4>();
+        let red = pixels
+            .iter()
             .filter(|p| p[0] > 200 && p[1] < 80 && p[2] < 80 && p[3] > 200)
             .count();
         assert!(red > 20, "{red} red pixels");
