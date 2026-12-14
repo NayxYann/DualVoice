@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/audio",
+    "crates/platform",
+    "crates/ui",
+]
+
+[workspace.package]
+version = "2.0.0-dev"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+authors = ["NayxYann"]
+repository = "https://github.com/NayxYann/DualVoice"
+
+[workspace.lints.rust]
+# `platform` is the only crate allowed to opt in to unsafe (OS FFI).
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# A voice app must never crash because of a malformed packet or a bad state.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
