@@ -244,6 +244,11 @@ impl Runtime {
         let _ = self.commands.send(command);
     }
 
+    /// A cloneable sender for commands, for threads that cannot borrow the runtime.
+    pub fn commander(&self) -> Sender<Command> {
+        self.commands.clone()
+    }
+
     /// Next event, if any.
     pub fn next_event(&self) -> Option<UiEvent> {
         self.events.try_recv().ok()

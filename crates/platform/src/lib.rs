@@ -3,7 +3,8 @@
 //! Everything the application needs from Windows or Linux behind one API, so
 //! the interface code is identical on both.
 
-#![forbid(unsafe_code)]
+// Only the Windows message loop in `tray` uses unsafe code.
+#![deny(unsafe_code)]
 
 pub mod autostart;
 pub mod icon;

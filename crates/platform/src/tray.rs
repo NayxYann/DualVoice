@@ -176,13 +176,71 @@ mod imp {
 
 #[cfg(windows)]
 mod imp {
+    use std::sync::mpsc::{self, Receiver, Sender};
+    use std::thread::{self, JoinHandle};
+
     use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
     use super::{Sink, TrayEvent, TrayState};
     use crate::icon::Icon;
 
-    pub struct Inner {
+    /// The Windows message loop, the only unsafe code of the project. The tray
+    /// lives on its own thread so that it keeps working while the main window
+    /// is hidden.
+    #[allow(unsafe_code)]
+    mod pump {
+        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, GetMessageW, MSG, PostThreadMessageW, TranslateMessage, WM_APP,
+            WM_QUIT,
+        };
+
+        pub fn current_thread() -> u32 {
+            // SAFETY: takes no argument and only reads the calling thread's id.
+            unsafe { GetCurrentThreadId() }
+        }
+
+        /// Wakes the loop of `thread`, which then calls its `on_wake`.
+        pub fn wake(thread: u32) {
+            // SAFETY: plain value arguments; a dead thread only makes the call fail.
+            unsafe {
+                PostThreadMessageW(thread, WM_APP, 0, 0);
+            }
+        }
+
+        /// Makes the loop of `thread` return.
+        pub fn quit(thread: u32) {
+            // SAFETY: as in `wake`.
+            unsafe {
+                PostThreadMessageW(thread, WM_QUIT, 0, 0);
+            }
+        }
+
+        /// Dispatches messages until [`quit`]; `on_wake` runs after each [`wake`].
+        pub fn run(mut on_wake: impl FnMut()) {
+            let mut message = MSG::default();
+            loop {
+                // SAFETY: `message` is a valid MSG owned by this frame; a null
+                // window handle selects all the messages of this thread.
+                let status = unsafe { GetMessageW(&mut message, std::ptr::null_mut(), 0, 0) };
+                if status <= 0 {
+                    break;
+                }
+                if message.message == WM_APP && message.hwnd.is_null() {
+                    on_wake();
+                    continue;
+                }
+                // SAFETY: `message` was just filled in by GetMessageW.
+                unsafe {
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                }
+            }
+        }
+    }
+
+    struct Native {
         icon: TrayIcon,
         open: MenuItem,
         mute: CheckMenuItem,
@@ -192,19 +250,13 @@ mod imp {
         tooltip: String,
     }
 
-    impl std::fmt::Debug for Inner {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("Inner").finish_non_exhaustive()
-        }
-    }
-
     fn convert(icon: &Icon) -> Result<tray_icon::Icon, String> {
         tray_icon::Icon::from_rgba(icon.rgba.clone(), icon.size, icon.size)
             .map_err(|e| e.to_string())
     }
 
-    impl Inner {
-        pub fn new(state: &TrayState, sink: Sink) -> Result<Self, String> {
+    impl Native {
+        fn new(state: &TrayState, sink: Sink) -> Result<Self, String> {
             let labels = &state.labels;
             let open = MenuItem::new(&labels.open, true, None);
             let mute = CheckMenuItem::new(&labels.mute, true, state.muted, None);
@@ -271,7 +323,7 @@ mod imp {
             })
         }
 
-        pub fn update(&mut self, state: &TrayState) {
+        fn update(&mut self, state: &TrayState) {
             self.open.set_text(&state.labels.open);
             self.mute.set_text(&state.labels.mute);
             self.mute.set_checked(state.muted);
@@ -287,6 +339,70 @@ mod imp {
             if self.tooltip != state.tooltip {
                 let _ = self.icon.set_tooltip(Some(&state.tooltip));
                 self.tooltip = state.tooltip.clone();
+            }
+        }
+    }
+
+    pub struct Inner {
+        updates: Sender<TrayState>,
+        thread_id: u32,
+        thread: Option<JoinHandle<()>>,
+    }
+
+    impl std::fmt::Debug for Inner {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Inner").finish_non_exhaustive()
+        }
+    }
+
+    impl Inner {
+        pub fn new(state: &TrayState, sink: Sink) -> Result<Self, String> {
+            let (update_tx, update_rx): (Sender<TrayState>, Receiver<TrayState>) = mpsc::channel();
+            let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
+            let first = state.clone();
+            let thread = thread::Builder::new()
+                .name("dv-tray".to_string())
+                .spawn(move || {
+                    let mut native = match Native::new(&first, sink) {
+                        Ok(native) => native,
+                        Err(error) => {
+                            let _ = ready_tx.send(Err(error));
+                            return;
+                        }
+                    };
+                    let _ = ready_tx.send(Ok(pump::current_thread()));
+                    pump::run(|| {
+                        // Only the latest state matters.
+                        let mut latest = None;
+                        while let Ok(state) = update_rx.try_recv() {
+                            latest = Some(state);
+                        }
+                        if let Some(state) = latest {
+                            native.update(&state);
+                        }
+                    });
+                })
+                .map_err(|e| e.to_string())?;
+            let thread_id = ready_rx.recv().map_err(|e| e.to_string())??;
+            Ok(Self {
+                updates: update_tx,
+                thread_id,
+                thread: Some(thread),
+            })
+        }
+
+        pub fn update(&mut self, state: &TrayState) {
+            if self.updates.send(state.clone()).is_ok() {
+                pump::wake(self.thread_id);
+            }
+        }
+    }
+
+    impl Drop for Inner {
+        fn drop(&mut self) {
+            pump::quit(self.thread_id);
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
             }
         }
     }
