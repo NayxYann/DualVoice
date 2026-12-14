@@ -60,7 +60,10 @@ impl Icon {
     pub fn argb(&self) -> Vec<u8> {
         self.rgba
             .chunks_exact(4)
-            .flat_map(|p| [p[3], p[0], p[1], p[2]])
+            .flat_map(|p| match *p {
+                [r, g, b, a] => [a, r, g, b],
+                _ => [0; 4],
+            })
             .collect()
     }
 }
