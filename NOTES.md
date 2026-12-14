@@ -61,8 +61,11 @@ after a disconnection. The remote app must connect back.
 ## Roadmap
 
 1. [x] Workspace, license, CI.
-2. [ ] `core`: packet format, jitter buffer (port from 1.x `audio.rs`), favorites
-       startup state machine, with tests including simulated loss and reordering.
+2. [~] `core`:
+   - [x] jitter buffer (`jitter.rs`, generic over the payload, time injected),
+         with unit tests, fuzzing and a network simulation (jitter, loss, reordering).
+   - [x] startup auto-connect to favorites (`startup.rs`), a pure state machine.
+   - [ ] packet format and discovery messages (comes with the encrypted transport).
 3. [ ] `core`: pairing, key storage, encrypted transport.
 4. [ ] `audio`: devices, capture/playback, resampler, Opus, RNNoise.
 5. [ ] `platform`: autostart, single instance, tray, paths.
@@ -77,3 +80,13 @@ after a disconnection. The remote app must connect back.
 - `unsafe` only in `crates/platform`, small, with a `SAFETY` comment.
 - Real audio, tray and installers can only be validated by the owner on real
   Windows and Linux machines.
+
+## Findings while porting
+
+- The 1.x playback logic had a flaw: after a long gap, when the stream resumed
+  far ahead of the expected sequence, it concealed two non-existent frames and
+  rebuffered a second time (reserve grew twice). The jitter buffer now resumes
+  at the oldest packet actually held (covered by a test).
+- Simulation (60 to 120 s, 10 ms frames): on a clean LAN no frame is lost; with
+  5 to 35 ms jitter and 1 % loss, only the real losses are concealed (~1 %) and
+  the reserve stays at 40 ms.
