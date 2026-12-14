@@ -158,6 +158,6 @@ jobs:
 
           DualVoice is **not compatible with the old DuoVoice 1.x**: install it on every computer.
           Linux: use the `.AppImage` (make it executable, then run it) or the `.deb`.
-On first connection between two computers, compare the fingerprints shown on both screens (Settings, Fingerprint of this computer).
+          On first connection between two computers, compare the fingerprints shown on both screens (Settings, Fingerprint of this computer).
           EOF
           gh release create "$TAG" dist/* --repo "$REPO" --target "$COMMIT" $flags --title "DualVoice ${TAG#v}" --notes-file notes.md
