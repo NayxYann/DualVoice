@@ -1,6 +1,6 @@
 [package]
-name = "duovoice-audio"
-description = "DuoVoice audio devices, capture and playback engine."
+name = "dualvoice-audio"
+description = "DualVoice audio devices, capture and playback engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,4 +12,4 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-duovoice-core = { path = "../core" }
+dualvoice-core = { path = "../core" }

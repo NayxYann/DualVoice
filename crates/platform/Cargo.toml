@@ -1,6 +1,6 @@
 [package]
-name = "duovoice-platform"
-description = "DuoVoice OS integration: autostart, single instance, paths, tray, thread priority."
+name = "dualvoice-platform"
+description = "DualVoice OS integration: autostart, single instance, paths, tray, thread priority."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,4 +12,4 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-duovoice-core = { path = "../core" }
+dualvoice-core = { path = "../core" }

@@ -1,11 +1,11 @@
-//! DuoVoice core: everything that does not need a window or a sound card.
+//! DualVoice core: everything that does not need a window or a sound card.
 //!
 //! This crate is tested headlessly on every platform in CI. It must never
 //! panic on untrusted network input.
 #![forbid(unsafe_code)]
 
 /// Product name shown in the UI and used in file and directory names.
-pub const APP_NAME: &str = "DuoVoice";
+pub const APP_NAME: &str = "DualVoice";
 
 /// UDP port used for LAN discovery announcements.
 pub const DISCOVERY_PORT: u16 = 39471;

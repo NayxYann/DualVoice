@@ -1,4 +1,4 @@
-# DuoVoice 2 (work in progress)
+# DualVoice (work in progress)
 
 A lightweight LAN intercom for two computers: full-duplex voice, automatic
 discovery, favorites, noise reduction. Rewrite of DuoVoice 1.x in pure Rust,
@@ -14,7 +14,7 @@ Status: early scaffolding. Nothing is usable yet.
 | `crates/core` | Protocol, jitter buffer, discovery, session and favorites logic. No UI, no audio device; tested headlessly in CI. |
 | `crates/audio` | Capture, playback, resampling, device selection. |
 | `crates/platform` | OS integration: autostart, single instance, paths, tray, thread priority. |
-| `crates/ui` | The desktop application (`duovoice`). |
+| `crates/ui` | The desktop application (`dualvoice`). |
 
 ## Development
 

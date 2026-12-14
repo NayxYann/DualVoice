@@ -1,6 +1,6 @@
 [package]
-name = "duovoice-ui"
-description = "DuoVoice desktop application."
+name = "dualvoice-ui"
+description = "DualVoice desktop application."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,13 +9,13 @@ authors.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "duovoice"
+name = "dualvoice"
 path = "src/main.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-duovoice-core = { path = "../core" }
-duovoice-audio = { path = "../audio" }
-duovoice-platform = { path = "../platform" }
+dualvoice-core = { path = "../core" }
+dualvoice-audio = { path = "../audio" }
+dualvoice-platform = { path = "../platform" }

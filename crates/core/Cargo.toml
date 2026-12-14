@@ -1,6 +1,6 @@
 [package]
-name = "duovoice-core"
-description = "DuoVoice protocol, jitter buffer, discovery and session logic (no UI, no audio device)."
+name = "dualvoice-core"
+description = "DualVoice protocol, jitter buffer, discovery and session logic (no UI, no audio device)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

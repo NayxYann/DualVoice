@@ -11,6 +11,8 @@ a Windows PC and a Linux PC can talk to each other. The 1.x source is at
 
 ## Decisions
 
+- **Name:** the product is **DualVoice** (same as the repository). "DuoVoice"
+  only refers to the old 1.x app. The name is the `APP_NAME` constant in `core`.
 - **No WebView.** Native UI with egui.
 - **Tray:** identical native menu on both OSes (connect/disconnect, mute, open,
   settings, quit; detected machines in a submenu). No custom styled popup.
