@@ -424,7 +424,7 @@ impl App {
                 });
                 ui.add_space(8.0);
                 ui.label(fonts_label(tr(lang, K::Volume)));
-                ui.add(egui::Slider::new(&mut settings.volume_percent, 0..=200).suffix(" %"));
+                full_slider(ui, &mut settings.volume_percent, 0..=200);
             });
             group(ui, tr(lang, K::GroupLevels), |ui| {
                 ui.label(
@@ -601,9 +601,7 @@ impl App {
                         });
                         ui.add_space(8.0);
                         ui.label(fonts_label(tr(lang, K::FineTune)));
-                        ui.add(
-                            egui::Slider::new(&mut settings.denoise_percent, 0..=100).suffix(" %"),
-                        );
+                        full_slider(ui, &mut settings.denoise_percent, 0..=100);
                     });
                     ui.add_space(4.0);
                     hint(ui, tr(lang, K::NoiseHint));
@@ -824,6 +822,13 @@ fn row_card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
             ui.horizontal(add);
         });
     ui.add_space(8.0);
+}
+
+/// A percentage slider that uses the whole width of its block.
+fn full_slider(ui: &mut egui::Ui, value: &mut u32, range: std::ops::RangeInclusive<u32>) {
+    let width = (ui.available_width() - 90.0).max(120.0);
+    ui.spacing_mut().slider_width = width;
+    ui.add(egui::Slider::new(value, range).suffix(" %"));
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
