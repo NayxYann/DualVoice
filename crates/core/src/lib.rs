@@ -6,6 +6,7 @@
 
 mod hex;
 pub mod identity;
+pub mod link;
 pub mod replay;
 pub mod session;
 pub mod trust;
