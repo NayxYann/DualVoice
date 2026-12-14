@@ -61,14 +61,30 @@ after a disconnection. The remote app must connect back.
 ## Roadmap
 
 1. [x] Workspace, license, CI.
-2. [x] `core`: jitter buffer, startup favorites state machine (`jitter.rs`, `startup.rs`).
+2. [x] `core`: jitter buffer, startup favorites state machine.
 3. [x] `core`: wire format, identity, trust store, replay window, Noise sessions,
-       call state machine (`link.rs`). Still to do in the app layer: sockets,
-       discovery, storing identity and trust (restricted permissions).
-4. [ ] `audio`: devices, capture/playback, resampler, Opus, RNNoise.
-5. [ ] `platform`: autostart, single instance, tray, paths.
-6. [ ] `ui`: egui app, themes, i18n.
-7. [ ] Packaging and release workflow (Windows NSIS/MSI, Linux AppImage/.deb).
+       call state machine (`link.rs`).
+4. [x] `audio`: devices (cpal), resampler, Opus (10 ms frames, DTX), RNNoise with
+       intensity, capture/playback chains tested without a sound card.
+5. [x] `net`: discovery (per-interface broadcast), call runtime, end-to-end tests
+       over loopback with a fake sound card.
+6. [x] `platform`: single instance (+ "show window" signal), autostart, safe file
+       store, tray (Windows: own message-loop thread; Linux: StatusNotifierItem).
+7. [x] `ui`: egui window, controller thread (startup favorites, tray, saving all
+       work while the window is hidden), themes, 4 languages, diagnostic log.
+8. [x] Packaging and draft release workflow (NSIS installer + portable zip,
+       .deb + tar.gz, SHA-256 sums, build provenance).
+9. [ ] Not done yet (post alpha.1): optional "new version available" notice (off by
+       default; needs an HTTPS client), AppImage, MMCSS/real-time thread priority on
+       Windows, wgpu fallback for machines without OpenGL 2, exe icon embedding,
+       log-file viewer/export in the UI.
+
+## Alpha status
+
+Everything above compiles and is tested on Linux and Windows CI, and the window
+was exercised in a virtual display. **Never tested on real hardware yet**: real
+microphones/speakers, the Windows tray, autostart on both OSes, the installers.
+That is what the alpha is for.
 
 ## Working rules
 
