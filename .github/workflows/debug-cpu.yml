@@ -17,6 +17,7 @@ jobs:
         run: |
           $p = Start-Process target\release\dualvoice.exe -PassThru
           Start-Sleep 8
+          if ($p.HasExited) { "EXITED code " + $p.ExitCode; Get-Content "$env:LOCALAPPDATA\DualVoice\data\dualvoice.log" -ErrorAction SilentlyContinue; Get-ChildItem -Recurse "$env:LOCALAPPDATA\DualVoice" | Select -Expand FullName; exit 1 }
           function Cpu { (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds }
           function Sample($label, $secs) {
             $a = Cpu; Start-Sleep $secs; $b = Cpu
