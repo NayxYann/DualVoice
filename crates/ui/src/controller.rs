@@ -192,6 +192,7 @@ pub fn set_native_window(window: dualvoice_platform::NativeWindow) {
 
 /// Shows and focuses the main window.
 pub fn show_window(ctx: &egui::Context) {
+    HIDDEN.store(false, Ordering::Relaxed);
     // A hidden window draws nothing, so the commands below would wait for a
     // frame that never comes; the system call works regardless.
     if let Some(window) = NATIVE_WINDOW.get() {
@@ -203,11 +204,30 @@ pub fn show_window(ctx: &egui::Context) {
     ctx.request_repaint();
 }
 
+/// True while the window is hidden in the tray: nothing is drawn then.
+static HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Records that the window starts hidden in the tray.
+pub fn start_hidden() {
+    HIDDEN.store(true, Ordering::Relaxed);
+}
+
+/// Whether the window is currently hidden.
+pub fn is_hidden() -> bool {
+    HIDDEN.load(Ordering::Relaxed)
+}
+
+/// Asks for a redraw, unless the window is hidden (a hidden window has
+/// nothing to draw and redrawing it would only burn processor time).
+pub fn wake(ctx: &egui::Context) {
+    if !is_hidden() {
+        ctx.request_repaint();
+    }
+}
+
 /// Hides the main window (minimizes it where hiding is not possible).
 pub fn hide_window(ctx: &egui::Context) {
-    if NATIVE_WINDOW.get().is_some_and(|window| window.hide()) {
-        return;
-    }
+    HIDDEN.store(true, Ordering::Relaxed);
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
     if wayland {
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
@@ -450,7 +470,7 @@ impl Controller {
             }
             self.publish();
             if changed {
-                self.ctx.request_repaint();
+                wake(&self.ctx);
             }
         }
     }
@@ -501,7 +521,7 @@ impl Controller {
             }
         }
         self.publish();
-        self.ctx.request_repaint();
+        wake(&self.ctx);
         false
     }
 
@@ -702,7 +722,7 @@ impl Controller {
         thread::sleep(Duration::from_millis(250));
         self.save_if_needed(true);
         self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        self.ctx.request_repaint();
+        wake(&self.ctx);
         // The window may be hidden and unable to process the close request.
         thread::spawn(|| {
             thread::sleep(Duration::from_secs(2));

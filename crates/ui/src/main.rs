@@ -174,6 +174,8 @@ fn launch(
                 if !available {
                     controller::show_window(&cc.egui_ctx);
                     shown.store(true, Ordering::Relaxed);
+                } else {
+                    controller::start_hidden();
                 }
             }
             Ok(Box::new(app::App::new(handle)))
