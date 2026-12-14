@@ -278,6 +278,7 @@ struct Controller {
     inputs: Vec<DeviceInfo>,
     outputs: Vec<DeviceInfo>,
     identity: Arc<Identity>,
+    last_peers: Vec<PeerInfo>,
 }
 
 impl Controller {
@@ -353,6 +354,7 @@ impl Controller {
             inputs: list_inputs(),
             outputs: list_outputs(),
             identity,
+            last_peers: Vec::new(),
         }
     }
 
@@ -416,11 +418,23 @@ impl Controller {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
-            self.pump_runtime();
+            let mut changed = self.pump_runtime();
             self.drive_startup();
             self.refresh_tray();
             self.save_if_needed(false);
+            let peers = self
+                .runtime
+                .as_ref()
+                .map(|r| r.peers().snapshot())
+                .unwrap_or_default();
+            if peers != self.last_peers {
+                self.last_peers = peers;
+                changed = true;
+            }
             self.publish();
+            if changed {
+                self.ctx.request_repaint();
+            }
         }
     }
 
@@ -470,6 +484,7 @@ impl Controller {
             }
         }
         self.publish();
+        self.ctx.request_repaint();
         false
     }
 
@@ -506,17 +521,19 @@ impl Controller {
         self.settings = new;
     }
 
-    fn pump_runtime(&mut self) {
+    /// Handles pending network events; true if there were any.
+    fn pump_runtime(&mut self) -> bool {
         let mut events = Vec::new();
         if let Some(runtime) = &self.runtime {
             while let Some(event) = runtime.next_event() {
                 events.push(event);
             }
         }
+        let any = !events.is_empty();
         for event in events {
             self.on_event(event);
         }
-        self.ctx.request_repaint();
+        any
     }
 
     fn on_event(&mut self, event: UiEvent) {

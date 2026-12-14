@@ -110,8 +110,10 @@ impl eframe::App for App {
         if settings != snap.settings {
             self.send(UiCommand::Apply(settings));
         }
-        // Levels and latency change continuously.
-        ctx.request_repaint_after(Duration::from_millis(100));
+        // Levels and latency change continuously during a call; otherwise the
+        // controller wakes the window when something changes.
+        let busy = snap.call.is_some() || !matches!(snap.phase, Phase::Idle | Phase::Closed(_));
+        ctx.request_repaint_after(Duration::from_millis(if busy { 100 } else { 1000 }));
     }
 }
 

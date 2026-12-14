@@ -88,22 +88,61 @@ fn main() -> eframe::Result {
     let start_hidden = minimized_flag && settings.start_minimized;
 
     let window_icon = Icon::microphone(64, settings.accent.rgb(), false);
-    let viewport = egui::ViewportBuilder::default()
-        .with_title("DualVoice")
-        .with_app_id("dualvoice")
-        .with_inner_size([460.0, 680.0])
-        .with_min_inner_size([380.0, 480.0])
-        .with_visible(!start_hidden)
-        .with_icon(egui::IconData {
-            rgba: window_icon.rgba.clone(),
-            width: window_icon.size,
-            height: window_icon.size,
-        });
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
+    let make_options = |renderer: eframe::Renderer| {
+        let viewport = egui::ViewportBuilder::default()
+            .with_title("DualVoice")
+            .with_app_id("dualvoice")
+            .with_inner_size([460.0, 680.0])
+            .with_min_inner_size([380.0, 480.0])
+            .with_visible(!start_hidden)
+            .with_icon(egui::IconData {
+                rgba: window_icon.rgba.clone(),
+                width: window_icon.size,
+                height: window_icon.size,
+            });
+        eframe::NativeOptions {
+            viewport,
+            renderer,
+            ..Default::default()
+        }
     };
 
+    // OpenGL first; on machines where it is missing or too old, try wgpu.
+    let first = launch(
+        make_options(eframe::Renderer::Glow),
+        context_slot.clone(),
+        dir.clone(),
+        settings.clone(),
+        identity.clone(),
+        trusted.clone(),
+        start_hidden,
+    );
+    match first {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            logging::line(format!("OpenGL window failed ({error}); trying wgpu"));
+            launch(
+                make_options(eframe::Renderer::Wgpu),
+                context_slot,
+                dir,
+                settings,
+                identity,
+                trusted,
+                start_hidden,
+            )
+        }
+    }
+}
+
+fn launch(
+    options: eframe::NativeOptions,
+    context_slot: Arc<Mutex<Option<egui::Context>>>,
+    dir: Option<std::path::PathBuf>,
+    settings: Settings,
+    identity: Arc<Identity>,
+    trusted: TrustStore,
+    start_hidden: bool,
+) -> eframe::Result {
     let shown = Arc::new(AtomicBool::new(!start_hidden));
     eframe::run_native(
         "DualVoice",

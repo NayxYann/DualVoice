@@ -395,12 +395,19 @@ fn report(events: &Sender<AudioEvent>, error: cpal::Error, input: bool) {
     });
 }
 
+/// Asks the system to schedule an audio thread ahead of ordinary work, so a busy
+/// computer does not make the voice stutter. Refusals (no permission) are harmless.
+fn raise_priority() {
+    let _ = thread_priority::set_current_thread_priority(thread_priority::ThreadPriority::Max);
+}
+
 fn capture_thread(
     controls: Arc<Controls>,
     stop: Arc<AtomicBool>,
     feeds: Receiver<CaptureFeed>,
     frames: SyncSender<EncodedFrame>,
 ) {
+    raise_priority();
     let mut source: Option<Consumer<f32>> = None;
     let mut chain: Option<CaptureChain> = None;
     let mut samples: Vec<f32> = Vec::new();
@@ -434,6 +441,7 @@ fn playback_thread(
     feeds: Receiver<PlaybackFeed>,
     incoming: Receiver<Packet>,
 ) {
+    raise_priority();
     let started = Instant::now();
     let mut sink: Option<(Producer<f32>, u32)> = None;
     let mut chain: Option<PlaybackChain> = None;
