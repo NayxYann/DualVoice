@@ -118,6 +118,8 @@ pub enum Event {
         /// Encoded audio.
         data: Vec<u8>,
     },
+    /// The peer says whether it is taking part in the call.
+    Presence(bool),
     /// Measured round-trip time.
     Latency(Duration),
     /// The link ended and can be dropped.
@@ -457,6 +459,17 @@ impl Link {
         }
     }
 
+    /// Encrypts "I am (not) taking part in the call" into `out`.
+    pub fn send_presence(&mut self, joined: bool, out: &mut [u8]) -> Result<usize, LinkError> {
+        match &mut self.state {
+            State::Established(established) => established
+                .session
+                .seal(&Message::Presence(joined), out)
+                .map_err(LinkError::Session),
+            _ => Err(LinkError::NotConnected),
+        }
+    }
+
     fn close(&mut self, reason: CloseReason) -> Vec<Output> {
         self.state = State::Closed(reason.clone());
         vec![Output::Event(Event::Closed(reason))]
@@ -726,6 +739,7 @@ impl Link {
                     out.push(Output::Event(Event::Latency(round_trip)));
                 }
             }
+            Message::Presence(joined) => out.push(Output::Event(Event::Presence(joined))),
             Message::Bye => {}
         }
         out

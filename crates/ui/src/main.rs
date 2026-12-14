@@ -6,7 +6,9 @@
 
 mod app;
 mod controller;
+mod fonts;
 mod i18n;
+mod icons;
 mod logging;
 mod settings;
 mod theme;
@@ -87,13 +89,21 @@ fn main() -> eframe::Result {
         std::env::args().any(|arg| arg == dualvoice_platform::autostart::MINIMIZED_ARG);
     let start_hidden = minimized_flag && settings.start_minimized;
 
-    let window_icon = Icon::microphone(64, settings.accent.rgb(), false);
+    let window_icon = Icon::microphone(
+        64,
+        theme::accent_rgb(
+            settings.theme_color,
+            settings.theme_mode,
+            settings.custom_color32(),
+        ),
+        false,
+    );
     let make_options = |renderer: eframe::Renderer| {
         let viewport = egui::ViewportBuilder::default()
             .with_title("DualVoice")
             .with_app_id("dualvoice")
-            .with_inner_size([460.0, 680.0])
-            .with_min_inner_size([380.0, 480.0])
+            .with_inner_size([780.0, 620.0])
+            .with_min_inner_size([620.0, 460.0])
             .with_visible(!start_hidden)
             .with_icon(egui::IconData {
                 rgba: window_icon.rgba.clone(),
@@ -151,6 +161,7 @@ fn launch(
             if let Ok(mut slot) = context_slot.lock() {
                 *slot = Some(cc.egui_ctx.clone());
             }
+            fonts::install(&cc.egui_ctx);
             controller::set_native_window(native_window(cc));
             let handle = controller::spawn(
                 controller::Params {

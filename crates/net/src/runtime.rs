@@ -150,7 +150,13 @@ pub enum Command {
     },
     /// Answer to [`UiEvent::Confirm`].
     Confirm(bool),
-    /// End the call.
+    /// Take part in the call (the link is up, the audio starts once both
+    /// sides have joined).
+    Join,
+    /// Leave the call without ending it for the other side; ends it
+    /// completely when the other side is not taking part either.
+    Leave,
+    /// End the link altogether.
     Hangup,
     /// Change the announced name.
     SetName(String),
@@ -186,6 +192,13 @@ pub enum UiEvent {
         addr: SocketAddr,
         /// Peer name from discovery, if known.
         name: Option<String>,
+    },
+    /// Who is taking part in the call. The audio runs while both are.
+    Presence {
+        /// This machine has joined.
+        local: bool,
+        /// The other machine has joined.
+        remote: bool,
     },
     /// Round-trip time.
     Latency(Duration),
@@ -281,6 +294,13 @@ struct Call {
     audio: Option<Box<dyn Audio>>,
     phase: Phase,
     ended: bool,
+    /// The link is established (the other side is authenticated).
+    linked: bool,
+    /// Join as soon as the link is up (the side that called).
+    join_when_linked: bool,
+    local_joined: bool,
+    remote_joined: bool,
+    last_presence: Option<Duration>,
 }
 
 struct State {
@@ -372,12 +392,39 @@ impl State {
                     audio: None,
                     phase: Phase::Idle,
                     ended: false,
+                    linked: false,
+                    join_when_linked: true,
+                    local_joined: false,
+                    remote_joined: false,
+                    last_presence: None,
                 });
                 self.handle_outputs(outputs);
             }
             Command::Confirm(accept) => {
                 if let Some(call) = self.call.as_mut() {
                     let outputs = call.link.confirm(now, accept);
+                    self.handle_outputs(outputs);
+                }
+            }
+            Command::Join => {
+                if let Some(call) = self.call.as_mut()
+                    && call.linked
+                {
+                    call.local_joined = true;
+                    self.presence_changed();
+                }
+            }
+            Command::Leave => {
+                let remote_joined = self.call.as_ref().is_some_and(|c| c.remote_joined);
+                if remote_joined {
+                    if let Some(call) = self.call.as_mut()
+                        && call.local_joined
+                    {
+                        call.local_joined = false;
+                        self.presence_changed();
+                    }
+                } else if let Some(call) = self.call.as_mut() {
+                    let outputs = call.link.hangup(now);
                     self.handle_outputs(outputs);
                 }
             }
@@ -466,6 +513,11 @@ impl State {
             audio: None,
             phase: Phase::Idle,
             ended: false,
+            linked: false,
+            join_when_linked: false,
+            local_joined: false,
+            remote_joined: false,
+            last_presence: None,
         });
         self.handle_outputs(outputs);
     }
@@ -476,6 +528,20 @@ impl State {
             return;
         };
         let outputs = call.link.poll(now);
+        if call.linked
+            && call
+                .last_presence
+                .is_none_or(|at| now.saturating_sub(at) >= Duration::from_secs(1))
+        {
+            call.last_presence = Some(now);
+            let joined = call.local_joined;
+            let mut buffer = [0u8; MAX_DATAGRAM];
+            if let Ok(length) = call.link.send_presence(joined, &mut buffer)
+                && let Some(bytes) = buffer.get(..length)
+            {
+                let _ = self.socket.send_to(bytes, call.addr);
+            }
+        }
         let mut frames = Vec::new();
         if let Some(audio) = call.audio.as_ref() {
             while let Some(frame) = audio.next_frame() {
@@ -571,6 +637,14 @@ impl State {
                     audio.deliver(seq, data);
                 }
             }
+            Event::Presence(joined) => {
+                if let Some(call) = self.call.as_mut()
+                    && call.remote_joined != joined
+                {
+                    call.remote_joined = joined;
+                    self.presence_changed();
+                }
+            }
             Event::Latency(rtt) => self.emit(UiEvent::Latency(rtt)),
             Event::Closed(reason) => {
                 if let Some(call) = self.call.as_mut() {
@@ -583,7 +657,6 @@ impl State {
     }
 
     fn connected(&mut self, remote: PublicKey, trusted_before: bool) {
-        let now = self.now();
         let (addr, name) = match self.call.as_ref() {
             Some(call) => (call.addr, call.name.clone()),
             None => return,
@@ -597,25 +670,53 @@ impl State {
                 self.emit(UiEvent::Trust(self.trusted.clone()));
             }
         }
-        match self.audio.start(self.input.clone(), self.output.clone()) {
-            Ok(audio) => {
-                if let Some(call) = self.call.as_mut() {
-                    call.audio = Some(audio);
-                }
-                self.emit(UiEvent::Connected { addr, name });
-            }
-            Err(error) => {
-                self.emit(UiEvent::AudioStartFailed(error));
-                if let Some(call) = self.call.as_mut() {
-                    let outputs = call.link.hangup(now);
-                    self.send_outputs(addr, &outputs);
-                    for output in outputs {
-                        if let Output::Event(event) = output {
-                            self.handle_event(event);
-                        }
+        if let Some(call) = self.call.as_mut() {
+            call.linked = true;
+            call.local_joined = call.join_when_linked;
+        }
+        self.emit(UiEvent::Connected { addr, name });
+        self.presence_changed();
+    }
+
+    /// Tells the other side and the interface who is in the call, and starts
+    /// or stops the audio: it only runs while both sides take part.
+    fn presence_changed(&mut self) {
+        let now = self.now();
+        let Some(call) = self.call.as_mut() else {
+            return;
+        };
+        let (local, remote) = (call.local_joined, call.remote_joined);
+        let addr = call.addr;
+        let mut buffer = [0u8; MAX_DATAGRAM];
+        if let Ok(length) = call.link.send_presence(local, &mut buffer)
+            && let Some(bytes) = buffer.get(..length)
+        {
+            call.last_presence = Some(now);
+            let _ = self.socket.send_to(bytes, addr);
+        }
+        let live = local && remote;
+        if !live {
+            call.audio = None;
+        } else if call.audio.is_none() {
+            match self.audio.start(self.input.clone(), self.output.clone()) {
+                Ok(audio) => {
+                    if let Some(call) = self.call.as_mut() {
+                        call.audio = Some(audio);
                     }
+                }
+                Err(error) => {
+                    self.emit(UiEvent::AudioStartFailed(error));
+                    if let Some(call) = self.call.as_mut() {
+                        call.local_joined = false;
+                    }
+                    self.emit(UiEvent::Presence {
+                        local: false,
+                        remote,
+                    });
+                    return;
                 }
             }
         }
+        self.emit(UiEvent::Presence { local, remote });
     }
 }

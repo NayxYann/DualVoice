@@ -47,7 +47,11 @@ pub enum UiCommand {
     ConnectManual(String),
     /// Answer to a fingerprint check.
     Confirm(bool),
-    /// End the call.
+    /// Take part in the call (the other side is calling, or waiting).
+    Join,
+    /// Leave the call: the other side stays in it, waiting.
+    Leave,
+    /// End the link altogether (refuse, or give up waiting).
     Hangup,
     /// Mute or unmute.
     SetMuted(bool),
@@ -74,6 +78,10 @@ pub struct CallInfo {
     pub name: Option<String>,
     /// Round-trip time.
     pub latency: Option<Duration>,
+    /// This machine is taking part in the call.
+    pub local_joined: bool,
+    /// The other machine is taking part in the call.
+    pub remote_joined: bool,
 }
 
 /// A fingerprint to compare.
@@ -328,6 +336,7 @@ struct Controller {
     outputs: Vec<DeviceInfo>,
     identity: Arc<Identity>,
     last_peers: Vec<PeerInfo>,
+    auto_join_done: bool,
     meter_in: f32,
     meter_out: f32,
     meter_at: Instant,
@@ -407,6 +416,7 @@ impl Controller {
             outputs: list_outputs(),
             identity,
             last_peers: Vec::new(),
+            auto_join_done: false,
             meter_in: 0.0,
             meter_out: 0.0,
             meter_at: Instant::now(),
@@ -446,7 +456,7 @@ impl Controller {
                     let _ = commands.send(UiCommand::ToggleMute);
                 }
                 TrayEvent::Disconnect => {
-                    let _ = commands.send(UiCommand::Hangup);
+                    let _ = commands.send(UiCommand::Leave);
                 }
                 TrayEvent::Quit => {
                     let _ = commands.send(UiCommand::Quit);
@@ -527,6 +537,11 @@ impl Controller {
             UiCommand::Confirm(accept) => {
                 self.confirm = None;
                 self.send(Command::Confirm(accept));
+            }
+            UiCommand::Join => self.send(Command::Join),
+            UiCommand::Leave => {
+                self.startup.disarm();
+                self.send(Command::Leave);
             }
             UiCommand::Hangup => {
                 self.startup.disarm();
@@ -624,10 +639,22 @@ impl Controller {
                     addr,
                     name,
                     latency: None,
+                    local_joined: false,
+                    remote_joined: false,
                 });
+                self.auto_join_done = false;
                 if let Some(favorite) = self.in_flight.take() {
                     self.startup
                         .report(&favorite, Outcome::Connected, self.started.elapsed());
+                }
+            }
+            UiEvent::Presence { local, remote } => {
+                if let Some(call) = self.call.as_mut() {
+                    call.local_joined = local;
+                    call.remote_joined = remote;
+                }
+                if !local && remote {
+                    self.someone_is_waiting();
                 }
             }
             UiEvent::Latency(rtt) => {
@@ -666,6 +693,24 @@ impl Controller {
                     let _ = store::write(&dir.join("trusted.txt"), &self.trusted.to_text(), false);
                 }
             }
+        }
+    }
+
+    /// The other machine is in the call and we are not: join by ourselves if
+    /// it is a favorite and automatic connection is on, otherwise tell the
+    /// person.
+    fn someone_is_waiting(&mut self) {
+        let favorite = self
+            .call
+            .as_ref()
+            .and_then(|call| call.name.as_ref())
+            .is_some_and(|name| self.settings.favorites.contains(name));
+        if self.settings.connect_favorites_at_startup && favorite && !self.auto_join_done {
+            self.auto_join_done = true;
+            self.send(Command::Join);
+        } else if !self.auto_join_done {
+            self.auto_join_done = true;
+            show_window(&self.ctx);
         }
     }
 
@@ -797,7 +842,15 @@ fn tray_state(
         muted,
         connected,
         tooltip,
-        icon: Icon::microphone(32, settings.accent.rgb(), muted),
+        icon: Icon::microphone(
+            32,
+            crate::theme::accent_rgb(
+                settings.theme_color,
+                settings.theme_mode,
+                settings.custom_color32(),
+            ),
+            muted,
+        ),
     }
 }
 

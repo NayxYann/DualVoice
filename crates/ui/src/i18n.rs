@@ -75,7 +75,6 @@ strings! {
     StatusIdle => ["Not connected", "Non connecté", "Sin conexión", "Nicht verbunden"],
     StatusConnecting => ["Connecting…", "Connexion…", "Conectando…", "Verbinde …"],
     StatusWaiting => ["Waiting for confirmation", "En attente de confirmation", "Esperando confirmación", "Warte auf Bestätigung"],
-    StatusConnected => ["Connected to {}", "Connecté à {}", "Conectado con {}", "Verbunden mit {}"],
     Latency => ["Latency", "Latence", "Latencia", "Latenz"],
     NoMachines => [
         "No machine found yet. DualVoice must be running on the other computer, on the same network.",
@@ -99,10 +98,71 @@ strings! {
     MachineName => ["Name shown to others", "Nom affiché aux autres", "Nombre visible para otros", "Für andere sichtbarer Name"],
     Language => ["Language", "Langue", "Idioma", "Sprache"],
     LanguageAuto => ["System language", "Langue du système", "Idioma del sistema", "Systemsprache"],
-    SectionAppearance => ["Appearance", "Apparence", "Apariencia", "Darstellung"],
     ThemeDark => ["Dark", "Sombre", "Oscuro", "Dunkel"],
     ThemeLight => ["Light", "Clair", "Claro", "Hell"],
-    Accent => ["Accent color", "Couleur d'accent", "Color de acento", "Akzentfarbe"],
+    ThemeSystem => ["System", "Système", "Sistema", "System"],
+    GroupMode => ["Mode", "Mode", "Modo", "Modus"],
+    GroupColor => ["Color", "Couleur", "Color", "Farbe"],
+    ModeHint => [
+        "\"System\" follows the light / dark setting of Windows or your Linux desktop.",
+        "« Système » suit le réglage clair / sombre de Windows ou de votre bureau Linux.",
+        "\"Sistema\" sigue el ajuste claro / oscuro de Windows o de su escritorio Linux.",
+        "\"System\" folgt der Hell-/Dunkel-Einstellung von Windows oder Ihrem Linux-Desktop."
+    ],
+    ColorHint => [
+        "The color changes the whole mood: backgrounds, panels, cards and accents.",
+        "La couleur change toute l'ambiance : fonds, panneaux, cartes et accents.",
+        "El color cambia todo el ambiente: fondos, paneles, tarjetas y acentos.",
+        "Die Farbe prägt die ganze Stimmung: Hintergründe, Leisten, Karten und Akzente."
+    ],
+    ColorBlue => ["Blue", "Bleu", "Azul", "Blau"],
+    ColorGreen => ["Green", "Vert", "Verde", "Grün"],
+    ColorPink => ["Pink", "Rose", "Rosa", "Rosa"],
+    ColorGray => ["Gray", "Gris", "Gris", "Grau"],
+    ColorCustom => ["Custom", "Personnalisé", "Personalizado", "Eigene"],
+    CustomColor => ["Custom color", "Couleur personnalisée", "Color personalizado", "Eigene Farbe"],
+    OtherColor => ["Other:", "Autre :", "Otro:", "Andere:"],
+    GroupNoise => ["Noise suppression", "Réduction de bruit", "Reducción de ruido", "Rauschunterdrückung"],
+    NoiseHint => [
+        "Removes background noise from your microphone. Strong is the most effective, Low keeps more of the natural sound.",
+        "Supprime le bruit de fond de votre micro. Fort est le plus efficace, Faible garde davantage le son naturel.",
+        "Elimina el ruido de fondo de su micrófono. Fuerte es el más eficaz, Baja conserva más el sonido natural.",
+        "Entfernt Hintergrundgeräusche Ihres Mikrofons. Stark ist am wirksamsten, Niedrig erhält mehr vom natürlichen Klang."
+    ],
+    FineTune => ["Fine tuning", "Réglage fin", "Ajuste fino", "Feineinstellung"],
+    PageGeneral => ["General", "Général", "General", "Allgemein"],
+    PageAudio => ["Audio", "Audio", "Audio", "Audio"],
+    PageAppearance => ["Appearance", "Apparence", "Apariencia", "Darstellung"],
+    PageSecurity => ["Security", "Sécurité", "Seguridad", "Sicherheit"],
+    PageAbout => ["About", "À propos", "Acerca de", "Über"],
+    GroupLevels => ["Levels", "Niveaux", "Niveles", "Pegel"],
+    Decline => ["Decline", "Refuser", "Rechazar", "Ablehnen"],
+    Leave => ["Leave the call", "Quitter l'appel", "Salir de la llamada", "Gespräch verlassen"],
+    WaitingFor => [
+        "Waiting for {} to join…",
+        "En attente de {}…",
+        "Esperando a {}…",
+        "Warte auf {} …"
+    ],
+    WaitingHint => [
+        "You are in the call. Nobody hears anybody until {} joins too. You can leave at any time.",
+        "Vous êtes dans l'appel. Personne n'entend personne tant que {} ne l'a pas rejoint. Vous pouvez quitter à tout moment.",
+        "Está en la llamada. Nadie oye a nadie hasta que {} también se una. Puede salir cuando quiera.",
+        "Sie sind im Gespräch. Niemand hört jemanden, bis {} ebenfalls beitritt. Sie können jederzeit gehen."
+    ],
+    IsCalling => [
+        "{} wants to talk",
+        "{} veut vous parler",
+        "{} quiere hablar con usted",
+        "{} möchte mit Ihnen sprechen"
+    ],
+    IsCallingHint => [
+        "Press Connect to join. Your microphone stays off until you do.",
+        "Appuyez sur Connecter pour rejoindre. Votre micro reste coupé tant que vous ne le faites pas.",
+        "Pulse Conectar para unirse. Su micrófono sigue apagado hasta entonces.",
+        "Drücken Sie Verbinden, um beizutreten. Ihr Mikrofon bleibt bis dahin aus."
+    ],
+    InCall => ["In call", "En appel", "En llamada", "Im Gespräch"],
     SectionAudio => ["Audio", "Audio", "Audio", "Audio"],
     Microphone => ["Microphone", "Microphone", "Micrófono", "Mikrofon"],
     Speakers => ["Speakers", "Haut-parleurs", "Altavoces", "Lautsprecher"],
@@ -112,14 +172,12 @@ strings! {
     NoiseLow => ["Low", "Faible", "Baja", "Niedrig"],
     NoiseBalanced => ["Balanced", "Équilibré", "Equilibrada", "Ausgewogen"],
     NoiseStrong => ["Strong", "Fort", "Fuerte", "Stark"],
-    NoiseIntensity => ["Intensity", "Intensité", "Intensidad", "Stärke"],
     SectionStartup => ["Startup", "Démarrage", "Inicio", "Start"],
     LaunchAtLogin => ["Start DualVoice when I log in", "Lancer DualVoice à l'ouverture de session", "Iniciar DualVoice al iniciar sesión", "DualVoice bei der Anmeldung starten"],
     ConnectFavorites => ["Connect to my favorites at startup", "Se connecter à mes favoris au démarrage", "Conectar con mis favoritos al iniciar", "Beim Start mit Favoriten verbinden"],
     StartMinimized => ["Start hidden in the tray", "Démarrer masqué dans la zone de notification", "Iniciar oculto en la bandeja", "Versteckt im Infobereich starten"],
     CloseToTray => ["Closing the window keeps DualVoice in the tray", "Fermer la fenêtre garde DualVoice dans la zone de notification", "Cerrar la ventana mantiene DualVoice en la bandeja", "Beim Schließen im Infobereich weiterlaufen"],
     NoTray => ["No notification area on this desktop: closing the window quits.", "Pas de zone de notification sur ce bureau : fermer la fenêtre quitte l'application.", "No hay bandeja en este escritorio: cerrar la ventana sale de la aplicación.", "Kein Infobereich auf diesem Desktop: Schließen beendet das Programm."],
-    SectionSecurity => ["Security", "Sécurité", "Seguridad", "Sicherheit"],
     MyFingerprint => ["Fingerprint of this computer", "Empreinte de cet ordinateur", "Huella de este ordenador", "Fingerabdruck dieses Computers"],
     FingerprintHelp => [
         "When two computers meet for the first time, each shows the other's fingerprint. Check that they match what this page shows on the other computer.",
@@ -131,7 +189,6 @@ strings! {
     TrustedMachines => ["Paired computers", "Ordinateurs appairés", "Ordenadores emparejados", "Gekoppelte Computer"],
     NoneTrusted => ["None yet.", "Aucun pour l'instant.", "Ninguno todavía.", "Noch keine."],
     Forget => ["Forget", "Oublier", "Olvidar", "Entfernen"],
-    About => ["About", "À propos", "Acerca de", "Über"],
     AboutText => [
         "Free voice intercom for the local network. MIT license.",
         "Interphone vocal libre pour réseau local. Licence MIT.",

@@ -3,42 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::Lang;
-
-/// Accent colors offered in the settings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Accent {
-    Blue,
-    Green,
-    Violet,
-    Orange,
-    Rose,
-    Teal,
-}
-
-impl Accent {
-    /// Every accent, in display order.
-    pub const ALL: [Accent; 6] = [
-        Accent::Blue,
-        Accent::Green,
-        Accent::Violet,
-        Accent::Orange,
-        Accent::Rose,
-        Accent::Teal,
-    ];
-
-    /// The color as RGB.
-    pub fn rgb(self) -> [u8; 3] {
-        match self {
-            Accent::Blue => [59, 130, 246],
-            Accent::Green => [34, 170, 100],
-            Accent::Violet => [139, 92, 246],
-            Accent::Orange => [234, 120, 30],
-            Accent::Rose => [225, 70, 130],
-            Accent::Teal => [20, 160, 170],
-        }
-    }
-}
+use crate::theme::{ThemeColor, ThemeMode};
 
 /// Everything the user can change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,10 +11,12 @@ impl Accent {
 pub struct Settings {
     /// Interface language; `None` follows the system.
     pub language: Option<Lang>,
-    /// Dark theme.
-    pub dark: bool,
-    /// Accent color.
-    pub accent: Accent,
+    /// Light, dark or follow the system.
+    pub theme_mode: ThemeMode,
+    /// Theme color.
+    pub theme_color: ThemeColor,
+    /// The color of the "custom" theme.
+    pub custom_color: [u8; 3],
     /// Name shown to the other machines.
     pub name: String,
     /// Favorite machines, by name, in order of preference.
@@ -80,8 +47,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: None,
-            dark: true,
-            accent: Accent::Blue,
+            theme_mode: ThemeMode::default(),
+            theme_color: ThemeColor::default(),
+            custom_color: [138, 99, 255],
             name: default_name(),
             favorites: Vec::new(),
             input: None,
@@ -120,6 +88,12 @@ pub fn clean_name(raw: &str) -> Option<String> {
 }
 
 impl Settings {
+    /// The custom theme color as an egui color.
+    pub fn custom_color32(&self) -> eframe::egui::Color32 {
+        let [r, g, b] = self.custom_color;
+        eframe::egui::Color32::from_rgb(r, g, b)
+    }
+
     /// Parses a settings file. Anything unreadable gives the defaults, and
     /// out-of-range values are corrected.
     pub fn from_json(text: &str) -> Self {
@@ -161,7 +135,7 @@ mod tests {
         let settings = Settings {
             favorites: vec!["Salon".to_string(), "Bureau".to_string()],
             language: Some(Lang::Fr),
-            accent: Accent::Rose,
+            theme_color: ThemeColor::Pink,
             input: Some("alsa:abc".to_string()),
             ..Settings::default()
         };
@@ -172,8 +146,9 @@ mod tests {
     fn garbage_gives_defaults_and_missing_fields_are_filled() {
         assert_eq!(Settings::from_json("not json").volume_percent, 100);
         assert_eq!(Settings::from_json("").favorites, Vec::<String>::new());
-        let partial = Settings::from_json(r#"{"dark": false, "future_field": 1}"#);
-        assert!(!partial.dark);
+        let partial = Settings::from_json(r#"{"theme_mode": "Light", "future_field": 1}"#);
+        assert_eq!(partial.theme_mode, ThemeMode::Light);
+        assert_eq!(partial.theme_color, ThemeColor::Gray);
         assert!(partial.close_to_tray);
     }
 

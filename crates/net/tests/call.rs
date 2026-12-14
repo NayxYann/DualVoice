@@ -180,6 +180,16 @@ fn is_connected(event: &UiEvent) -> bool {
     matches!(event, UiEvent::Connected { .. })
 }
 
+fn is_live(event: &UiEvent) -> bool {
+    matches!(
+        event,
+        UiEvent::Presence {
+            local: true,
+            remote: true
+        }
+    )
+}
+
 fn delivered(node: &Node) -> Vec<(u32, Vec<u8>)> {
     node.shared
         .delivered
@@ -211,7 +221,16 @@ fn trusted_machines_call_each_other_with_no_question_asked() {
             .any(|e| matches!(e, UiEvent::Confirm { .. }))
     );
 
-    // Voice flows both ways, with the right content.
+    // Linked, but nobody hears anybody until both sides have joined.
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(delivered(&a).is_empty() && delivered(&b).is_empty());
+    assert_eq!(*a.shared.started.lock().unwrap(), 0);
+    assert_eq!(*b.shared.started.lock().unwrap(), 0);
+
+    // B joins: voice flows both ways, with the right content.
+    b.runtime.send(Command::Join);
+    wait(&a, 10, is_live);
+    wait(&b, 10, is_live);
     std::thread::sleep(Duration::from_millis(800));
     let at_a = delivered(&a);
     let at_b = delivered(&b);
@@ -219,6 +238,32 @@ fn trusted_machines_call_each_other_with_no_question_asked() {
     assert!(at_b.len() > 20, "{} frames reached B", at_b.len());
     assert!(at_a.iter().all(|(_, data)| data == &vec![2u8; 20]));
     assert!(at_b.iter().all(|(_, data)| data == &vec![1u8; 20]));
+
+    // B leaves: only B leaves. A stays in the call, waiting, and hears nothing.
+    b.runtime.send(Command::Leave);
+    let seen = wait(&a, 5, |e| {
+        matches!(
+            e,
+            UiEvent::Presence {
+                local: true,
+                remote: false
+            }
+        )
+    });
+    assert!(
+        !seen.iter().any(|e| matches!(e, UiEvent::Closed(_))),
+        "{seen:?}"
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    let before = delivered(&a).len();
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(delivered(&a).len(), before, "A still hears B after B left");
+
+    // B comes back: the call resumes.
+    b.runtime.send(Command::Join);
+    wait(&a, 10, is_live);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(delivered(&a).len() > before, "the call did not resume");
 
     // The latency is measured.
     let later = wait(&a, 4, |e| matches!(e, UiEvent::Latency(_)));
@@ -336,7 +381,7 @@ fn refusing_a_machine_ends_the_call_without_connecting() {
 }
 
 #[test]
-fn a_missing_microphone_is_reported_and_ends_the_call() {
+fn a_missing_microphone_is_reported_and_keeps_you_out_of_the_call() {
     let (ia, ib) = (
         Arc::new(Identity::generate().unwrap()),
         Arc::new(Identity::generate().unwrap()),
@@ -346,20 +391,22 @@ fn a_missing_microphone_is_reported_and_ends_the_call() {
     let mut tb = TrustStore::new();
     tb.trust(ia.public(), "A").unwrap();
     let a = node("A", 42_400, 1, ta, true, ia);
-    let _b = node("B", 42_410, 2, tb, false, ib);
+    let b = node("B", 42_410, 2, tb, false, ib);
     a.runtime.send(Command::Connect {
         addr: addr(42_410),
         name: None,
         interactive: false,
     });
-    let events = wait(&a, 10, |e| matches!(e, UiEvent::Closed(_)));
+    wait(&b, 10, is_connected);
+    b.runtime.send(Command::Join);
+    let events = wait(&a, 10, |e| matches!(e, UiEvent::AudioStartFailed(_)));
     assert!(
         events
             .iter()
             .any(|e| matches!(e, UiEvent::AudioStartFailed(_))),
         "{events:?}"
     );
-    assert!(events.iter().any(|e| matches!(e, UiEvent::Closed(_))));
+    assert!(!events.iter().any(|e| matches!(e, UiEvent::Closed(_))));
 }
 
 #[test]

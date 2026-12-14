@@ -41,6 +41,7 @@ const MESSAGE_AUDIO: u8 = 1;
 const MESSAGE_PING: u8 = 2;
 const MESSAGE_PONG: u8 = 3;
 const MESSAGE_BYE: u8 = 4;
+const MESSAGE_PRESENCE: u8 = 5;
 
 /// A datagram could not be parsed or produced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -338,6 +339,8 @@ pub enum Message<'a> {
     Pong(u64),
     /// The sender is hanging up.
     Bye,
+    /// Whether the sender is taking part in the call (repeated regularly).
+    Presence(bool),
 }
 
 impl<'a> Message<'a> {
@@ -362,6 +365,7 @@ impl<'a> Message<'a> {
                 writer.put(&token.to_be_bytes())?;
             }
             Self::Bye => writer.put(&[MESSAGE_BYE])?,
+            Self::Presence(joined) => writer.put(&[MESSAGE_PRESENCE, u8::from(*joined)])?,
         }
         Ok(writer.finish())
     }
@@ -381,6 +385,11 @@ impl<'a> Message<'a> {
             MESSAGE_PING => Self::Ping(reader.u64()?),
             MESSAGE_PONG => Self::Pong(reader.u64()?),
             MESSAGE_BYE => Self::Bye,
+            MESSAGE_PRESENCE => match reader.u8()? {
+                0 => Self::Presence(false),
+                1 => Self::Presence(true),
+                _ => return Err(WireError::UnknownMessage),
+            },
             _ => return Err(WireError::UnknownMessage),
         };
         if reader.remaining().is_empty() {
@@ -494,6 +503,8 @@ mod tests {
             Message::Ping(0),
             Message::Pong(u64::MAX),
             Message::Bye,
+            Message::Presence(true),
+            Message::Presence(false),
         ];
         for message in messages {
             let mut buffer = [0u8; MAX_DATAGRAM];
