@@ -4,6 +4,9 @@
 //! panic on untrusted network input.
 #![forbid(unsafe_code)]
 
+pub mod jitter;
+pub mod startup;
+
 /// Product name shown in the UI and used in file and directory names.
 pub const APP_NAME: &str = "DualVoice";
 
