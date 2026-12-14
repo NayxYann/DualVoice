@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=DualVoice
+Comment=Voice intercom for the local network
+Comment[fr]=Interphone vocal pour réseau local
+Comment[es]=Intercomunicador de voz para red local
+Comment[de]=Sprechanlage für das lokale Netzwerk
+Exec=dualvoice
+Icon=dualvoice
+Terminal=false
+Categories=AudioVideo;Audio;Network;
+StartupWMClass=dualvoice
