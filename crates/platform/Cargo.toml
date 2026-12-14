@@ -12,4 +12,14 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+auto-launch = "0.6.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "6.0.0"
 dualvoice-core = { path = "../core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3.9", default-features = false, features = ["blocking", "async-io"] }
+
+[target."cfg(windows)".dependencies]
+tray-icon = "0.26.1"
