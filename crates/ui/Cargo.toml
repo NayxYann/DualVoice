@@ -43,3 +43,10 @@ assets = [
     ["../../packaging/linux/dualvoice.desktop", "usr/share/applications/", "644"],
     ["../../assets/dualvoice.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
 ]
+
+# eframe's wgpu fallback needs at least one graphics backend compiled in.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "27", default-features = false, features = ["dx12"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wgpu = { version = "27", default-features = false, features = ["vulkan", "gles"] }
