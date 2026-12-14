@@ -24,8 +24,9 @@ pub(crate) fn decode<const N: usize>(text: &str) -> Option<[u8; N]> {
         return None;
     }
     let mut out = [0u8; N];
-    for (byte, pair) in out.iter_mut().zip(digits.chunks_exact(2)) {
-        let (high, low) = (pair.first()?, pair.get(1)?);
+    for (index, byte) in out.iter_mut().enumerate() {
+        let high = digits.get(index * 2)?;
+        let low = digits.get(index * 2 + 1)?;
         *byte = (high << 4) | low;
     }
     Some(out)
