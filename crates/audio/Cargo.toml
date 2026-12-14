@@ -12,4 +12,8 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+cpal = "0.18.2"
 dualvoice-core = { path = "../core" }
+nnnoiseless = "0.5.2"
+opus = "0.4.0"
+rtrb = "0.4.1"
