@@ -181,8 +181,22 @@ impl Params {
     }
 }
 
+/// The window as the operating system knows it (set once at startup).
+static NATIVE_WINDOW: std::sync::OnceLock<dualvoice_platform::NativeWindow> =
+    std::sync::OnceLock::new();
+
+/// Remembers the native window so it can be shown and hidden from any thread.
+pub fn set_native_window(window: dualvoice_platform::NativeWindow) {
+    let _ = NATIVE_WINDOW.set(window);
+}
+
 /// Shows and focuses the main window.
 pub fn show_window(ctx: &egui::Context) {
+    // A hidden window draws nothing, so the commands below would wait for a
+    // frame that never comes; the system call works regardless.
+    if let Some(window) = NATIVE_WINDOW.get() {
+        window.show();
+    }
     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -191,6 +205,9 @@ pub fn show_window(ctx: &egui::Context) {
 
 /// Hides the main window (minimizes it where hiding is not possible).
 pub fn hide_window(ctx: &egui::Context) {
+    if NATIVE_WINDOW.get().is_some_and(|window| window.hide()) {
+        return;
+    }
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
     if wayland {
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));

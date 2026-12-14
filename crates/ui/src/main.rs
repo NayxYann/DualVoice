@@ -151,6 +151,7 @@ fn launch(
             if let Ok(mut slot) = context_slot.lock() {
                 *slot = Some(cc.egui_ctx.clone());
             }
+            controller::set_native_window(native_window(cc));
             let handle = controller::spawn(
                 controller::Params {
                     ctx: cc.egui_ctx.clone(),
@@ -178,4 +179,18 @@ fn launch(
             Ok(Box::new(app::App::new(handle)))
         }),
     )
+}
+
+/// The Win32 handle of the window, or nothing on other systems.
+fn native_window(cc: &eframe::CreationContext<'_>) -> dualvoice_platform::NativeWindow {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = cc
+        .window_handle()
+        .ok()
+        .and_then(|handle| match handle.as_raw() {
+            RawWindowHandle::Win32(win32) => Some(win32.hwnd.get()),
+            _ => None,
+        })
+        .unwrap_or(0);
+    dualvoice_platform::NativeWindow::from_handle(handle)
 }

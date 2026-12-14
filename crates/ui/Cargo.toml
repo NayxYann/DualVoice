@@ -19,6 +19,7 @@ workspace = true
 dualvoice-core = { path = "../core" }
 dualvoice-audio = { path = "../audio" }
 dualvoice-platform = { path = "../platform" }
+raw-window-handle = "0.6"
 eframe = { version = "0.33.3", default-features = false, features = ["default_fonts", "glow", "wayland", "wgpu", "x11"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

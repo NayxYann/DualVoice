@@ -12,7 +12,9 @@ pub mod paths;
 pub mod single;
 pub mod store;
 pub mod tray;
+pub mod window;
 
 pub use icon::Icon;
 pub use single::{Instance, SingleInstance};
 pub use tray::{Tray, TrayEvent, TrayLabels, TrayState};
+pub use window::NativeWindow;

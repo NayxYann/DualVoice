@@ -669,17 +669,14 @@ impl Link {
         mut session: Session,
         trusted_before: bool,
     ) -> Vec<Output> {
-        let remote = session.remote_public_key();
-        let mut out = vec![Output::Event(Event::Connected {
-            remote,
-            trusted_before,
-        })];
+        // Nothing is reported or sent as audio until the initiator is heard
+        // again: a call is only ever shared, never one-sided.
+        let mut out: Vec<Output> = Vec::new();
         out.extend(seal_message(&mut session, &Message::Ping(token(now))).map(Output::Send));
         self.state = State::Established(Established {
             session,
             tail: None,
-            // The initiator proved its key in step 3, so it is heard already.
-            heard: true,
+            heard: false,
             trusted_before,
             since: now,
             last_rx: now,
