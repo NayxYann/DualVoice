@@ -13,21 +13,16 @@ jobs:
       - name: Measure
         shell: pwsh
         env:
-          DUALVOICE_DEBUG_HIDE: '25'
+          DUALVOICE_DEBUG_HIDE: '4'
         run: |
-          $p = Start-Process target\release\dualvoice.exe -PassThru
-          Start-Sleep 8
-          if ($p.HasExited) { "EXITED code " + $p.ExitCode; Get-Content "$env:LOCALAPPDATA\DualVoice\data\dualvoice.log" -ErrorAction SilentlyContinue; Get-ChildItem -Recurse "$env:LOCALAPPDATA\DualVoice" | Select -Expand FullName; exit 1 }
-          function Cpu { (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds }
-          function Sample($label, $secs) {
-            $a = Cpu; Start-Sleep $secs; $b = Cpu
-            "{0}: {1:N3} s CPU over {2} s = {3:N1} %" -f $label, ($b-$a), $secs, (100*($b-$a)/$secs)
+          foreach ($mode in 'cmd','native','minimize','both') {
+            $env:DUALVOICE_DEBUG_MODE = $mode
+            $p = Start-Process target\release\dualvoice.exe -PassThru
+            Start-Sleep 9
+            $a = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
+            Start-Sleep 10
+            $b = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
+            "{0}: {1:N1} % CPU while hidden" -f $mode, (100*($b-$a)/10)
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep 2
           }
-          Sample "visible" 12
-          Start-Sleep 8
-          Sample "after hide (1)" 12
-          Sample "after hide (2)" 12
-          (Get-Process -Id $p.Id).Threads.Count
-          "ws MB: " + ((Get-Process -Id $p.Id).WorkingSet64/1MB)
-          Get-Content "$env:LOCALAPPDATA\DualVoice\data\dualvoice.log" -ErrorAction SilentlyContinue
-          Stop-Process -Id $p.Id -Force

@@ -228,6 +228,26 @@ pub fn wake(ctx: &egui::Context) {
 /// Hides the main window (minimizes it where hiding is not possible).
 pub fn hide_window(ctx: &egui::Context) {
     HIDDEN.store(true, Ordering::Relaxed);
+    match std::env::var("DUALVOICE_DEBUG_MODE").as_deref() {
+        Ok("native") => {
+            if let Some(w) = NATIVE_WINDOW.get() {
+                w.hide();
+            }
+            return;
+        }
+        Ok("minimize") => {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            return;
+        }
+        Ok("both") => {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            if let Some(w) = NATIVE_WINDOW.get() {
+                w.hide();
+            }
+            return;
+        }
+        _ => {}
+    }
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
     if wayland {
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
