@@ -239,6 +239,17 @@ pub fn hide_window(ctx: &egui::Context) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             return;
         }
+        Ok("minhide") => {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            ctx.request_repaint();
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(400));
+                if let Some(w) = NATIVE_WINDOW.get() {
+                    w.hide();
+                }
+            });
+            return;
+        }
         Ok("both") => {
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             if let Some(w) = NATIVE_WINDOW.get() {

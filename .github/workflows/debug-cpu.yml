@@ -15,7 +15,7 @@ jobs:
         env:
           DUALVOICE_DEBUG_HIDE: '4'
         run: |
-          foreach ($mode in 'cmd','native','minimize','both') {
+          foreach ($mode in 'minimize','minhide') {
             $env:DUALVOICE_DEBUG_MODE = $mode
             $p = Start-Process target\release\dualvoice.exe -PassThru
             Start-Sleep 9
