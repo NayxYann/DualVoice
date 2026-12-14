@@ -6,9 +6,11 @@
 
 mod hex;
 pub mod identity;
+pub mod jitter;
 pub mod link;
 pub mod replay;
 pub mod session;
+pub mod startup;
 pub mod trust;
 pub mod wire;
 

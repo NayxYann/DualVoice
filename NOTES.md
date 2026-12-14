@@ -61,13 +61,10 @@ after a disconnection. The remote app must connect back.
 ## Roadmap
 
 1. [x] Workspace, license, CI.
-2. [ ] `core`: packet format, jitter buffer (port from 1.x `audio.rs`), favorites
-       startup state machine, with tests including simulated loss and reordering.
-3. [x] `core`: wire format (`wire.rs`), identity and fingerprint (`identity.rs`),
-       trust store (`trust.rs`), anti-replay window (`replay.rs`), encrypted
-       sessions (`session.rs`, Noise XX). Still to do in the app layer: discovery
-       sockets, handshake timers and retries, pairing UI, storing the identity and
-       the trust list (platform crate, restricted file permissions).
+2. [x] `core`: jitter buffer, startup favorites state machine (`jitter.rs`, `startup.rs`).
+3. [x] `core`: wire format, identity, trust store, replay window, Noise sessions,
+       call state machine (`link.rs`). Still to do in the app layer: sockets,
+       discovery, storing identity and trust (restricted permissions).
 4. [ ] `audio`: devices, capture/playback, resampler, Opus, RNNoise.
 5. [ ] `platform`: autostart, single instance, tray, paths.
 6. [ ] `ui`: egui app, themes, i18n.
@@ -106,3 +103,13 @@ after a disconnection. The remote app must connect back.
 - **Open points for the app layer:** the responder does X25519 work for any
   datagram sent to it, so only answer step 1 in pairing mode or from addresses
   of known favorites, and rate-limit. Handshake retransmission and timeouts.
+
+## Findings while porting
+
+- The 1.x playback logic had a flaw: after a long gap, when the stream resumed
+  far ahead of the expected sequence, it concealed two non-existent frames and
+  rebuffered a second time (reserve grew twice). The jitter buffer now resumes
+  at the oldest packet actually held (covered by a test).
+- Simulation (60 to 120 s, 10 ms frames): on a clean LAN no frame is lost; with
+  5 to 35 ms jitter and 1 % loss, only the real losses are concealed (~1 %) and
+  the reserve stays at 40 ms.
