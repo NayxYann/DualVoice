@@ -414,6 +414,19 @@ impl App {
         ui.checkbox(&mut settings.denoise, tr(lang, K::NoiseSuppression));
         ui.add_enabled_ui(settings.denoise, |ui| {
             ui.horizontal(|ui| {
+                ui.horizontal(|ui| {
+                    for (label, percent) in [
+                        (K::NoiseLow, 40),
+                        (K::NoiseBalanced, 70),
+                        (K::NoiseStrong, 100),
+                    ] {
+                        ui.selectable_value(
+                            &mut settings.denoise_percent,
+                            percent,
+                            tr(lang, label),
+                        );
+                    }
+                });
                 ui.label(tr(lang, K::NoiseIntensity));
                 ui.add(egui::Slider::new(&mut settings.denoise_percent, 0..=100).suffix(" %"));
             });

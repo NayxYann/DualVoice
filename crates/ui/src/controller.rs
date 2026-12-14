@@ -731,7 +731,7 @@ impl Controller {
         self.meter_out = self
             .meter_out
             .mul_add(fall, 0.0)
-            .max(meter_scale(self.controls.take_output_peak()));
+            .max(meter_scale_range(self.controls.take_output_peak(), 45.0));
     }
 
     fn publish(&self) {
@@ -835,10 +835,16 @@ mod tests {
 
 /// A peak (0 to 1) on a bar from -60 dB (empty) to 0 dB (full).
 fn meter_scale(peak: f32) -> f32 {
-    if peak <= 0.001 {
+    meter_scale_range(peak, 60.0)
+}
+
+/// A peak on a bar covering the `range` decibels below full scale. The
+/// speaker bar uses a shorter range so that a normally set volume fills it.
+fn meter_scale_range(peak: f32, range: f32) -> f32 {
+    if peak <= 0.0005 {
         return 0.0;
     }
-    (1.0 + 20.0 * peak.log10() / 60.0).clamp(0.0, 1.0)
+    (1.0 + 20.0 * peak.log10() / range).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
