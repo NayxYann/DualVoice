@@ -1,0 +1,32 @@
+name: Debug CPU
+on:
+  push:
+    branches: ['debug/hidden-cpu']
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p dualvoice-ui
+      - name: Measure
+        shell: pwsh
+        env:
+          DUALVOICE_DEBUG_HIDE: '25'
+        run: |
+          $p = Start-Process target\release\dualvoice.exe -PassThru
+          Start-Sleep 8
+          function Cpu { (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds }
+          function Sample($label, $secs) {
+            $a = Cpu; Start-Sleep $secs; $b = Cpu
+            "{0}: {1:N3} s CPU over {2} s = {3:N1} %" -f $label, ($b-$a), $secs, (100*($b-$a)/$secs)
+          }
+          Sample "visible" 12
+          Start-Sleep 8
+          Sample "after hide (1)" 12
+          Sample "after hide (2)" 12
+          (Get-Process -Id $p.Id).Threads.Count
+          "ws MB: " + ((Get-Process -Id $p.Id).WorkingSet64/1MB)
+          Get-Content "$env:LOCALAPPDATA\DualVoice\data\dualvoice.log" -ErrorAction SilentlyContinue
+          Stop-Process -Id $p.Id -Force

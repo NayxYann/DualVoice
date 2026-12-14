@@ -447,7 +447,19 @@ impl Controller {
 
     fn run(mut self) {
         logging::line("controller started");
+        let debug_hide = std::env::var("DUALVOICE_DEBUG_HIDE")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok());
+        let mut debug_done = false;
         loop {
+            if let Some(after) = debug_hide
+                && !debug_done
+                && self.started.elapsed().as_secs() >= after
+            {
+                debug_done = true;
+                logging::line("debug: hiding the window");
+                hide_window(&self.ctx);
+            }
             match self.commands.recv_timeout(Duration::from_millis(50)) {
                 Ok(command) => {
                     if self.command(command) {
