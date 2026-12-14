@@ -85,27 +85,35 @@ impl Controls {
             .store(percent.min(100), Ordering::Relaxed);
     }
 
-    /// Recent microphone peak, 0 to 1000.
-    pub fn input_level(&self) -> u32 {
-        self.input_level.load(Ordering::Relaxed)
+    /// Loudest microphone peak (0 to 1) since the last call, then reset.
+    pub fn take_input_peak(&self) -> f32 {
+        f32::from_bits(self.input_level.swap(0, Ordering::Relaxed))
     }
 
-    /// Recent speaker peak, 0 to 1000.
-    pub fn output_level(&self) -> u32 {
-        self.output_level.load(Ordering::Relaxed)
+    /// Loudest speaker peak (0 to 1) since the last call, then reset.
+    pub fn take_output_peak(&self) -> f32 {
+        f32::from_bits(self.output_level.swap(0, Ordering::Relaxed))
     }
 
     pub(crate) fn store_input_level(&self, peak: f32) {
-        self.input_level.store(level(peak), Ordering::Relaxed);
+        self.input_level
+            .fetch_max(peak_bits(peak), Ordering::Relaxed);
     }
 
     pub(crate) fn store_output_level(&self, peak: f32) {
-        self.output_level.store(level(peak), Ordering::Relaxed);
+        self.output_level
+            .fetch_max(peak_bits(peak), Ordering::Relaxed);
     }
 }
 
-fn level(peak: f32) -> u32 {
-    (peak.clamp(0.0, 1.0) * 1000.0) as u32
+/// A peak as stored: the bits of a non-negative float sort like the floats,
+/// so `fetch_max` keeps the loudest peak since the last reading.
+fn peak_bits(peak: f32) -> u32 {
+    if peak.is_nan() {
+        0
+    } else {
+        peak.clamp(0.0, 1.0).to_bits()
+    }
 }
 
 /// An encoded frame ready to be sent.

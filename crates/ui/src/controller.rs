@@ -328,6 +328,9 @@ struct Controller {
     outputs: Vec<DeviceInfo>,
     identity: Arc<Identity>,
     last_peers: Vec<PeerInfo>,
+    meter_in: f32,
+    meter_out: f32,
+    meter_at: Instant,
 }
 
 impl Controller {
@@ -404,6 +407,9 @@ impl Controller {
             outputs: list_outputs(),
             identity,
             last_peers: Vec::new(),
+            meter_in: 0.0,
+            meter_out: 0.0,
+            meter_at: Instant::now(),
         }
     }
 
@@ -475,6 +481,7 @@ impl Controller {
                 Err(RecvTimeoutError::Disconnected) => return,
             }
             let mut changed = self.pump_runtime();
+            self.update_meters();
             self.drive_startup();
             self.refresh_tray();
             self.save_if_needed(false);
@@ -708,6 +715,25 @@ impl Controller {
         self.last_save = Instant::now();
     }
 
+    /// Moves the level bars: they jump up to the loudest peak heard since the
+    /// last look and fall back smoothly, on a decibel scale like a mixer.
+    fn update_meters(&mut self) {
+        let dt = self.meter_at.elapsed().as_secs_f32();
+        if dt < 0.02 {
+            return;
+        }
+        self.meter_at = Instant::now();
+        let fall = 0.5f32.powf(dt / 0.2);
+        self.meter_in = self
+            .meter_in
+            .mul_add(fall, 0.0)
+            .max(meter_scale(self.controls.take_input_peak()));
+        self.meter_out = self
+            .meter_out
+            .mul_add(fall, 0.0)
+            .max(meter_scale(self.controls.take_output_peak()));
+    }
+
     fn publish(&self) {
         let (peers, fallback) = match &self.runtime {
             Some(runtime) => (runtime.peers().snapshot(), false),
@@ -720,8 +746,8 @@ impl Controller {
             call: self.call.clone(),
             confirm: self.confirm.clone(),
             notice: self.notice.clone(),
-            input_level: self.controls.input_level(),
-            output_level: self.controls.output_level(),
+            input_level: (self.meter_in * 1000.0) as u32,
+            output_level: (self.meter_out * 1000.0) as u32,
             muted: self.controls.muted(),
             paired: paired_list(&self.trusted),
             settings: self.settings.clone(),
@@ -804,5 +830,27 @@ mod tests {
         assert_eq!(parse_address("::1"), None);
         assert_eq!(parse_address("[::1]:5"), None);
         assert_eq!(parse_address(""), None);
+    }
+}
+
+/// A peak (0 to 1) on a bar from -60 dB (empty) to 0 dB (full).
+fn meter_scale(peak: f32) -> f32 {
+    if peak <= 0.001 {
+        return 0.0;
+    }
+    (1.0 + 20.0 * peak.log10() / 60.0).clamp(0.0, 1.0)
+}
+
+#[cfg(test)]
+mod meter_tests {
+    use super::meter_scale;
+
+    #[test]
+    fn quiet_speech_still_moves_the_bar() {
+        assert_eq!(meter_scale(0.0), 0.0);
+        assert!((meter_scale(1.0) - 1.0).abs() < 1e-6);
+        let speech = meter_scale(0.05);
+        assert!(speech > 0.4 && speech < 0.7, "{speech}");
+        assert!(meter_scale(0.2) > meter_scale(0.05));
     }
 }
