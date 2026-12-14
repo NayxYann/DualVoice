@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/core",
     "crates/audio",
+    "crates/net",
     "crates/platform",
     "crates/ui",
 ]
