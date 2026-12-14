@@ -10,8 +10,10 @@ use crate::icon::Icon;
 /// Something the user chose from the tray.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayEvent {
-    /// Show the main window (also a left click on the icon).
+    /// Show the main window.
     Open,
+    /// Left click on the icon: show the window, or hide it when it is shown.
+    Toggle,
     /// Mute or unmute the microphone.
     ToggleMute,
     /// End the current call.
@@ -109,7 +111,7 @@ mod imp {
         }
 
         fn activate(&mut self, _x: i32, _y: i32) {
-            (self.sink)(TrayEvent::Open);
+            (self.sink)(TrayEvent::Toggle);
         }
 
         fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -295,20 +297,13 @@ mod imp {
                 menu_sink(chosen);
             }));
             TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
-                let open = match event {
-                    TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } => true,
-                    TrayIconEvent::DoubleClick {
-                        button: MouseButton::Left,
-                        ..
-                    } => true,
-                    _ => false,
-                };
-                if open {
-                    sink(TrayEvent::Open);
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    sink(TrayEvent::Toggle);
                 }
             }));
 

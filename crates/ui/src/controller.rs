@@ -417,6 +417,13 @@ impl Controller {
             let commands = commands.clone();
             Arc::new(move |event| match event {
                 TrayEvent::Open => show_window(&ctx),
+                TrayEvent::Toggle => {
+                    if is_hidden() {
+                        show_window(&ctx);
+                    } else {
+                        hide_window(&ctx);
+                    }
+                }
                 TrayEvent::ToggleMute => {
                     let _ = commands.send(UiCommand::ToggleMute);
                 }
