@@ -1224,7 +1224,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "dualvoice-audio"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "cpal",
  "dualvoice-core",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "dualvoice-core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "blake2",
  "snow",
@@ -1246,7 +1246,7 @@ dependencies = [
 
 [[package]]
 name = "dualvoice-net"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "dualvoice-audio",
  "dualvoice-core",
@@ -1256,7 +1256,7 @@ dependencies = [
 
 [[package]]
 name = "dualvoice-platform"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "auto-launch",
  "directories",
@@ -1270,7 +1270,7 @@ dependencies = [
 
 [[package]]
 name = "dualvoice-ui"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "dualvoice-audio",
  "dualvoice-core",

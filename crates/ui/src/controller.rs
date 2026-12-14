@@ -228,11 +228,23 @@ pub fn wake(ctx: &egui::Context) {
 /// Hides the main window (minimizes it where hiding is not possible).
 pub fn hide_window(ctx: &egui::Context) {
     HIDDEN.store(true, Ordering::Relaxed);
-    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
-    if wayland {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-    } else {
+    // A window that is merely hidden is redrawn in a tight loop on Windows
+    // (a core at 100 %), whereas a minimized one is left alone. So it is
+    // minimized first, and only then taken off the taskbar.
+    let hide_visibly = !cfg!(windows) && std::env::var_os("WAYLAND_DISPLAY").is_none();
+    if hide_visibly {
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        return;
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+    ctx.request_repaint();
+    if let Some(window) = NATIVE_WINDOW.get().copied() {
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(400));
+            if is_hidden() {
+                window.hide();
+            }
+        });
     }
 }
 
