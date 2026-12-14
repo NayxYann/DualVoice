@@ -2,7 +2,7 @@ name: Release
 
 # Run it by hand (Actions, Release, Run workflow, tag "v2.0.0-alpha.1") or push
 # a tag: it builds the installers and prepares a DRAFT release (nothing is public
-# until you publish it on GitHub, which is also when the tag gets created).
+# until you publish it on GitHub, or run it with "publish" ticked).
 # Pull requests that touch the packaging only build and check the artifacts.
 on:
   push:
@@ -10,8 +10,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version tag to release, for example v2.0.0-alpha.1'
+        description: 'Version tag to release, for example v1.0.0'
         required: true
+      publish:
+        description: 'Publish for real (otherwise only a draft is prepared)'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - '.github/workflows/release.yml'
@@ -91,6 +95,20 @@ jobs:
         run: |
           cargo install cargo-deb --locked
           cargo deb -p dualvoice-ui --no-build --output "dist/DualVoice-${{ steps.version.outputs.version }}-linux-amd64.deb"
+      - name: Build the AppImage
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          appdir=AppDir
+          mkdir -p "$appdir/usr/bin"
+          cp target/release/dualvoice "$appdir/usr/bin/"
+          cp assets/dualvoice.png "$appdir/dualvoice.png"
+          cp packaging/linux/dualvoice.desktop "$appdir/dualvoice.desktop"
+          printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/dualvoice" "$@"\n' > "$appdir/AppRun"
+          chmod +x "$appdir/AppRun"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          mkdir -p dist
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$appdir" "dist/DualVoice-$v-linux-x86_64.AppImage"
       - name: Portable archive
         run: |
           v='${{ steps.version.outputs.version }}'
@@ -105,7 +123,7 @@ jobs:
           path: dist/*
 
   release:
-    name: Draft release
+    name: Release
     if: github.event_name != 'pull_request'
     needs: [windows, linux]
     runs-on: ubuntu-latest
@@ -124,20 +142,22 @@ jobs:
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: 'dist/*'
-      - name: Create the draft release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
           COMMIT: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
-          flags=""
-          if [[ "$TAG" == *-* ]]; then flags="--prerelease"; fi
+          flags="--draft"
+          if [[ '${{ inputs.publish }}' == true ]]; then flags="--latest"; fi
+          if [[ "$TAG" == *-* ]]; then flags="$flags --prerelease"; fi
           cat > notes.md <<'EOF'
           Installers are **not code-signed**: Windows SmartScreen may warn on first launch ("More info", then "Run anyway").
           Compare the downloads with `SHA256SUMS.txt`, and verify provenance with `gh attestation verify <file> --repo NayxYann/DualVoice`.
 
-          DualVoice 2 is **not compatible with DuoVoice 1.x**: install it on every computer.
-          On first connection between two computers, compare the fingerprints shown on both screens (Settings, Fingerprint of this computer).
+          DualVoice is **not compatible with the old DuoVoice 1.x**: install it on every computer.
+          Linux: use the `.AppImage` (make it executable, then run it) or the `.deb`.
+On first connection between two computers, compare the fingerprints shown on both screens (Settings, Fingerprint of this computer).
           EOF
-          gh release create "$TAG" dist/* --repo "$REPO" --target "$COMMIT" --draft $flags --title "DualVoice ${TAG#v}" --notes-file notes.md
+          gh release create "$TAG" dist/* --repo "$REPO" --target "$COMMIT" $flags --title "DualVoice ${TAG#v}" --notes-file notes.md

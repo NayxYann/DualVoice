@@ -9,7 +9,8 @@ Voice intercom for the local network, for Windows and Linux. Free software (MIT)
 - Same interface on Windows and Linux; a Windows PC can talk to a Linux PC
 - English, French, Spanish, German
 
-**Status: alpha.** DualVoice 2 is a rewrite of DuoVoice 1.x and is not compatible
-with it. Download from the Releases page; installers are not code-signed.
+**Version 1.0.** DualVoice is a rewrite of the old DuoVoice 1.x and is not
+compatible with it. Download from the Releases page (Windows installer or
+portable zip; Linux AppImage, .deb or tar.gz); installers are not code-signed.
 
 See `NOTES.md` for the design and the roadmap.
