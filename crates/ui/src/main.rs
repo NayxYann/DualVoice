@@ -108,7 +108,6 @@ fn main() -> eframe::Result {
             // loop; one that starts minimized is left alone, and is then taken
             // off the taskbar once the tray icon is up.
             .with_visible(!start_hidden || cfg!(windows))
-            .with_minimized(start_hidden && cfg!(windows))
             .with_icon(egui::IconData {
                 rgba: window_icon.rgba.clone(),
                 width: window_icon.size,
