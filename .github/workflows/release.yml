@@ -1,0 +1,163 @@
+name: Release
+
+# Run it by hand (Actions, Release, Run workflow, tag "v2.0.0-alpha.1") or push
+# a tag: it builds the installers and prepares a DRAFT release (nothing is public
+# until you publish it on GitHub, or run it with "publish" ticked).
+# Pull requests that touch the packaging only build and check the artifacts.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag to release, for example v1.0.0'
+        required: true
+      publish:
+        description: 'Publish for real (otherwise only a draft is prepared)'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+      - 'assets/**'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python -c "import sys,json; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='dualvoice-ui'))")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tag='${{ inputs.tag || github.ref_name }}'
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$tag" != "v$version" ]]; then
+            echo "Tag $tag does not match the version $version in Cargo.toml" >&2
+            exit 1
+          fi
+      - run: cargo build --release --locked -p dualvoice-ui
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Package
+        shell: bash
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          mkdir dist
+          cp target/release/dualvoice.exe dist/
+          cd dist
+          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 \
+            "-DVERSION=$v" \
+            "-DEXE=$GITHUB_WORKSPACE\\target\\release\\dualvoice.exe" \
+            "-DICON=$GITHUB_WORKSPACE\\assets\\dualvoice.ico" \
+            "-DOUT=$GITHUB_WORKSPACE\\dist\\DualVoice-$v-windows-x64-setup.exe" \
+            "$GITHUB_WORKSPACE\\packaging\\windows\\installer.nsi"
+          cp "$GITHUB_WORKSPACE/LICENSE" .
+          7z a "DualVoice-$v-windows-x64-portable.zip" dualvoice.exe LICENSE
+          rm dualvoice.exe LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  linux:
+    name: Linux build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config cmake
+      - name: Version
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='dualvoice-ui'))")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tag='${{ inputs.tag || github.ref_name }}'
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$tag" != "v$version" ]]; then
+            echo "Tag $tag does not match the version $version in Cargo.toml" >&2
+            exit 1
+          fi
+      - run: cargo build --release --locked -p dualvoice-ui
+      - name: Build the .deb
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb -p dualvoice-ui --no-build --output "dist/DualVoice-${{ steps.version.outputs.version }}-linux-amd64.deb"
+      - name: Build the AppImage
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          appdir=AppDir
+          mkdir -p "$appdir/usr/bin"
+          cp target/release/dualvoice "$appdir/usr/bin/"
+          cp assets/dualvoice.png "$appdir/dualvoice.png"
+          cp packaging/linux/dualvoice.desktop "$appdir/dualvoice.desktop"
+          printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/dualvoice" "$@"\n' > "$appdir/AppRun"
+          chmod +x "$appdir/AppRun"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          mkdir -p dist
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$appdir" "dist/DualVoice-$v-linux-x86_64.AppImage"
+      - name: Portable archive
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          dir="DualVoice-$v-linux-x86_64"
+          mkdir -p "$dir"
+          cp target/release/dualvoice "$dir/"
+          cp assets/dualvoice.png packaging/linux/dualvoice.desktop LICENSE "$dir/"
+          tar czf "dist/$dir.tar.gz" "$dir"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  release:
+    name: Release
+    if: github.event_name != 'pull_request'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: 'dist/*'
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          flags="--draft"
+          if [[ '${{ inputs.publish }}' == true ]]; then flags="--latest"; fi
+          if [[ "$TAG" == *-* ]]; then flags="$flags --prerelease"; fi
+          cat > notes.md <<'EOF'
+          Installers are **not code-signed**: Windows SmartScreen may warn on first launch ("More info", then "Run anyway").
+          Compare the downloads with `SHA256SUMS.txt`, and verify provenance with `gh attestation verify <file> --repo NayxYann/DualVoice`.
+
+          DualVoice is **not compatible with the old DuoVoice 1.x**: install it on every computer.
+          Linux: use the `.AppImage` (make it executable, then run it) or the `.deb`.
+          On first connection between two computers, compare the fingerprints shown on both screens (Settings, Fingerprint of this computer).
+          EOF
+          gh release create "$TAG" dist/* --repo "$REPO" --target "$COMMIT" $flags --title "DualVoice ${TAG#v}" --notes-file notes.md

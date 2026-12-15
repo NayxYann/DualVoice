@@ -4,6 +4,16 @@
 //! panic on untrusted network input.
 #![forbid(unsafe_code)]
 
+mod hex;
+pub mod identity;
+pub mod jitter;
+pub mod link;
+pub mod replay;
+pub mod session;
+pub mod startup;
+pub mod trust;
+pub mod wire;
+
 /// Product name shown in the UI and used in file and directory names.
 pub const APP_NAME: &str = "DualVoice";
 

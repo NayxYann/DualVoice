@@ -3,12 +3,13 @@ resolver = "3"
 members = [
     "crates/core",
     "crates/audio",
+    "crates/net",
     "crates/platform",
     "crates/ui",
 ]
 
 [workspace.package]
-version = "2.0.0-dev"
+version = "1.1.1"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT"
