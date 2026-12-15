@@ -217,8 +217,12 @@ static HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 
 /// Records that the window starts hidden in the tray.
 pub fn start_hidden() {
-    HIDDEN.store(true, Ordering::Relaxed);
+    START_HIDDEN.store(true, Ordering::Relaxed);
 }
+
+/// Set when the app was asked to start in the tray; the controller acts on it
+/// once it knows whether a tray icon exists.
+static START_HIDDEN: AtomicBool = AtomicBool::new(false);
 
 /// Whether the window is currently hidden.
 pub fn is_hidden() -> bool {
@@ -475,6 +479,13 @@ impl Controller {
 
     fn run(mut self) {
         logging::line("controller started");
+        if START_HIDDEN.swap(false, Ordering::Relaxed) {
+            if self.tray.is_some() {
+                hide_window(&self.ctx);
+            } else {
+                show_window(&self.ctx);
+            }
+        }
         loop {
             match self.commands.recv_timeout(Duration::from_millis(50)) {
                 Ok(command) => {
