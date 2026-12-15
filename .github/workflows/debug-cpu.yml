@@ -13,17 +13,8 @@ jobs:
       - name: Measure
         shell: pwsh
         run: |
-          Add-Type @"
-          using System; using System.Runtime.InteropServices; using System.Text;
-          public class W {
-            public delegate bool EnumProc(IntPtr h, IntPtr l);
-            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
-            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-            [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-          }
-"@
+          $src = 'using System; using System.Runtime.InteropServices; using System.Text; public class W { public delegate bool EnumProc(IntPtr h, IntPtr l); [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }'
+          Add-Type -TypeDefinition $src
           $cfg = "$env:APPDATA\DualVoice\config"
           New-Item -ItemType Directory -Force $cfg | Out-Null
           '{"start_minimized": true, "close_to_tray": true}' | Set-Content "$cfg\settings.json"
