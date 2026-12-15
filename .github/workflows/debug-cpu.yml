@@ -1,0 +1,44 @@
+name: Debug start minimized
+on:
+  push:
+    branches: ['debug/start-min']
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p dualvoice-ui
+      - name: Measure
+        shell: pwsh
+        run: |
+          Add-Type @"
+          using System; using System.Runtime.InteropServices; using System.Text;
+          public class W {
+            public delegate bool EnumProc(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+            [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+          }
+"@
+          $cfg = "$env:APPDATA\DualVoice\config"
+          New-Item -ItemType Directory -Force $cfg | Out-Null
+          '{"start_minimized": true, "close_to_tray": true}' | Set-Content "$cfg\settings.json"
+          $p = Start-Process target\release\dualvoice.exe -ArgumentList '--minimized' -PassThru
+          Start-Sleep 10
+          if ($p.HasExited) { "EXITED " + $p.ExitCode }
+          $a = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
+          Start-Sleep 10
+          $b = (Get-Process -Id $p.Id).TotalProcessorTime.TotalSeconds
+          "CPU while start-hidden: {0:N1} %" -f (100*($b-$a)/10)
+          $pid2 = $p.Id
+          [W]::EnumWindows({ param($h,$l)
+            $x = 0; [W]::GetWindowThreadProcessId($h,[ref]$x) | Out-Null
+            if ($x -eq $pid2) { $sb = New-Object Text.StringBuilder 100; [W]::GetWindowText($h,$sb,100) | Out-Null
+              if ($sb.Length -gt 0) { "window '{0}' visible={1} iconic={2}" -f $sb, [W]::IsWindowVisible($h), [W]::IsIconic($h) } }
+            $true }, [IntPtr]::Zero) | Out-Null
+          Get-Content "$env:LOCALAPPDATA\DualVoice\data\dualvoice.log" -ErrorAction SilentlyContinue
+          Stop-Process -Id $p.Id -Force
