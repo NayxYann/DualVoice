@@ -13,7 +13,6 @@ mod logging;
 mod settings;
 mod theme;
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dualvoice_core::identity::Identity;
@@ -104,7 +103,10 @@ fn main() -> eframe::Result {
             .with_app_id("dualvoice")
             .with_inner_size([780.0, 620.0])
             .with_min_inner_size([620.0, 460.0])
-            .with_visible(!start_hidden)
+            // On Windows a window that is created invisible is redrawn in a tight
+            // loop; one that starts minimized is left alone, and is then taken
+            // off the taskbar once the tray icon is up.
+            .with_visible(!start_hidden || cfg!(windows))
             .with_icon(egui::IconData {
                 rgba: window_icon.rgba.clone(),
                 width: window_icon.size,
@@ -153,7 +155,6 @@ fn launch(
     trusted: TrustStore,
     start_hidden: bool,
 ) -> eframe::Result {
-    let shown = Arc::new(AtomicBool::new(!start_hidden));
     eframe::run_native(
         "DualVoice",
         options,
@@ -175,19 +176,10 @@ fn launch(
                 }
                 .standard_ports(),
             );
-            // Without a tray, a hidden start would leave nothing to click on.
+            // The controller hides the window once the tray icon is up (or
+            // shows it if there is no tray, so it can never be lost).
             if start_hidden {
-                let available = handle
-                    .snapshot
-                    .lock()
-                    .map(|s| s.tray_available)
-                    .unwrap_or(false);
-                if !available {
-                    controller::show_window(&cc.egui_ctx);
-                    shown.store(true, Ordering::Relaxed);
-                } else {
-                    controller::start_hidden();
-                }
+                controller::start_hidden();
             }
             Ok(Box::new(app::App::new(handle)))
         }),
