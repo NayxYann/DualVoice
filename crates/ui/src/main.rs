@@ -104,7 +104,11 @@ fn main() -> eframe::Result {
             .with_app_id("dualvoice")
             .with_inner_size([780.0, 620.0])
             .with_min_inner_size([620.0, 460.0])
-            .with_visible(!start_hidden)
+            // On Windows a window that is created invisible is redrawn in a tight
+            // loop; one that starts minimized is left alone, and is then taken
+            // off the taskbar once the tray icon is up.
+            .with_visible(!start_hidden || cfg!(windows))
+            .with_minimized(start_hidden && cfg!(windows))
             .with_icon(egui::IconData {
                 rgba: window_icon.rgba.clone(),
                 width: window_icon.size,
@@ -185,6 +189,8 @@ fn launch(
                 if !available {
                     controller::show_window(&cc.egui_ctx);
                     shown.store(true, Ordering::Relaxed);
+                } else if cfg!(windows) {
+                    controller::hide_window(&cc.egui_ctx);
                 } else {
                     controller::start_hidden();
                 }
